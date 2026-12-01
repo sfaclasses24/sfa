@@ -9,6 +9,7 @@ header b{font-size:20px;letter-spacing:1px}#menuBtn{background:none;border:0;col
 #menu{position:fixed;top:54px;right:10px;z-index:6;display:flex;flex-direction:column;gap:8px;background:#fff;padding:10px;border-radius:10px;box-shadow:0 6px 24px #0004;width:210px}
 #menu[hidden]{display:none}#menu button{padding:14px;border:2px solid #1e3a8a;background:#fff;color:#1e3a8a;font-weight:700;border-radius:4px;font-size:15px;cursor:pointer}
 main{max-width:760px;margin:auto;padding:12px}h2{margin:18px 0 8px;font-size:18px}h3{margin:0 0 6px}
+.pc{display:flex;gap:14px;align-items:center}.av{width:86px;height:104px;border-radius:10px;object-fit:cover;background:#e8ecf7;flex:none;display:flex;align-items:center;justify-content:center;font-size:34px;color:#94a3b8;border:1px solid #dfe4f2}.av.sm2{width:44px;height:54px;font-size:20px}.pc h3{margin:0 0 4px}.pc.big .muted{font-size:15px;line-height:1.6;color:#374151}.pc.big h3{font-size:19px}.pc.big .av{width:92px;height:112px}
 .card{background:#fff;border-radius:12px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0001}
 .banner{width:100vw;margin:-12px 0 0 calc(50% - 50vw);height:calc(100vh - 114px);height:calc(100svh - 114px);object-fit:cover;border-radius:0;display:block;cursor:zoom-in;background:linear-gradient(135deg,#1e3a8a,#f59e0b)}
 .ph{display:flex;align-items:center;justify-content:center;color:#fff;font-size:26px;font-weight:800;text-align:center}
@@ -57,6 +58,8 @@ const FIREBASE_CONFIG = { apiKey:"AIzaSyBEuGRp5m-JZgvc_K_YseS5sco8uBVJWfw", auth
 const $=s=>document.querySelector(s), rid=()=>Math.random().toString(36).slice(2,10);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)};
+const dmy=d=>d?d.split('-').reverse().join('-'):'-';
+const avatar=(p,c='')=>p?`<img class="av ${c}" src="${p}" data-a="zoom">`:`<div class="av ${c}">👤</div>`;
 const today=()=>new Date().toISOString().slice(0,10);
 const shrink=(file,max=900,q=.7)=>new Promise((res,rej)=>{if(!file||!file.size)return res('');const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};i.onerror=()=>rej(Error('Bad image'));i.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
 
@@ -69,7 +72,7 @@ function seed(){return{users:[{uid:'admin',id:'admin',pass:'admin123',role:'teac
  toppers:[],quizzes:[],polls:[],
  ppts:[{id:'a1',title:'Maths – Chapter 3 (sample)',link:'https://example.com'}], about:{text:'SFA Classes – tuition for Class 8 to 10.\nSubjects: Maths, Science, English.\nTimings: 4 PM to 7 PM.',phone:'98765 43210'}},votes:{}}}
 function localBackend(){
-  const K='sfa_demo11',load=()=>JSON.parse(localStorage.getItem(K)||'null')||seed();
+  const K='sfa_demo12',load=()=>JSON.parse(localStorage.getItem(K)||'null')||seed();
   const save=d=>localStorage.setItem(K,JSON.stringify(d));let me=null;
   return{demo:true,
     init(cb){try{me=JSON.parse(sessionStorage.getItem('sfa_me')||'null')}catch{}cb(me)},
@@ -187,7 +190,7 @@ function loginHTML(){const t=view.split('-')[1];
 async function studentHTML(){
   const [marks,fees]=await Promise.all([B.listSub(me.uid,'marks'),B.listSub(me.uid,'fees')]);cache.marks=marks.sort((a,b)=>b.date.localeCompare(a.date));
   const pend=fees.filter(f=>f.status==='pending').reduce((s,f)=>s+Number(f.amount||0),0);
-  return`<div class="card"><h3>👋 ${esc(me.name)}</h3><div class="muted">${me.father?`Father: ${esc(me.father)}<br>`:''}ID: ${esc(me.id)} · Class: ${esc(me.cls||'-')}</div></div>
+  return`<div class="card pc big">${avatar(me.photo)}<div><h3>${esc(me.name)}</h3><div class="muted">Father: ${esc(me.father||'-')}<br>Date of birth: ${esc(dmy(me.dob))}<br>Class: ${esc(me.cls||'-')}<br>ID: ${esc(me.id)}</div></div></div>
   <h2>📝 Test Marks</h2><div class="card">${marks.length?`<div class="ft"><table><tr><th>Date</th><th>Test</th><th>Marks</th><th>Parent sign</th><th>Sheet</th></tr>${cache.marks.map((m,i)=>m.held===false?`<tr><td>${esc(m.date)}</td><td colspan="4" class="fn">No test – ${esc(m.reason)}</td></tr>`:`<tr><td>${esc(m.date)}</td><td>${esc(m.test)}<small>${esc(m.subject)}</small></td><td>${markCell(m)}</td><td>${m.sign==='no'?'✘ No':'✔ Yes'}</td><td>${m.sheet||m.hasSheet?`<button class="sm" data-a="viewImg" data-i="${i}">View</button>`:'–'}</td></tr>`).join('')}</table></div><p class="muted"><b class="low">Red</b> = below 15 · <b class="hi">Black</b> = 15 or above</p>`:'<p class="muted">No marks yet.</p>'}</div>
   <h2>💰 Monthly Fees</h2><div class="card">${fees.length?`<p><b>Pending total: ₹${pend}</b></p><div class="ft"><table><tr><th>Month</th><th>Date</th><th>Status</th><th>Pending ₹</th></tr>${fees.sort((a,b)=>b._id.localeCompare(a._id)).map(f=>`<tr><td>${esc(mlabel(f.month))}</td><td>${esc(f.date||'-')}</td><td class="${f.status==='paid'?'fp':'fq'}">${f.status==='paid'?'✔ Paid':'Pending'}</td><td>${f.status==='pending'?'₹'+esc(f.amount):'–'}</td></tr>`).join('')}</table></div>`:'<p class="muted">No fee records yet.</p>'}</div>`}
 const feeRows=(fees,del)=>fees.sort((a,b)=>b._id.localeCompare(a._id)).map(f=>`<div class="row"><div><b>${esc(f.month)}</b>${f.date?`<br><span class="muted">Date: ${esc(f.date)}</span>`:''}${f.status==='pending'?`<br>Pending: <b>₹${esc(f.amount)}</b>`:''}</div><div><span class="chip ${f.status}">${f.status==='paid'?'PAID':'PENDING'}</span>${del?`<button class="sm red" data-a="delFee" data-id="${f._id}">✕</button>`:''}</div></div>`).join('');
@@ -205,8 +208,8 @@ async function teacherHTML(){
   const body=await({students:tStudents,marks:tMarks,fees:tFees,homepage:tHome,ppt:()=>listPage('ppt'),pdf:()=>listPage('pdf'),teachers:tTeachers}[tab])();
   return`<div class="tabs">${tabs.map(([k,l])=>`<button data-a="tab" data-t="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>${body}`}
 async function tStudents(){const p=await picker();
-  return`<div class="card"><h3>➕ Add student</h3><form data-f="addStudent"><input name="name" placeholder="Student name" required><input name="id" placeholder="Student ID (login)" required autocapitalize="none"><input name="password" placeholder="Password (min 6)" minlength="6" required><input name="father" placeholder="Father's name"><input name="cls" placeholder="Class"><input name="phone" placeholder="Parent phone"><button class="btn">Add student</button></form></div>
-  <div class="card"><h3>Students (${cache.students.length})</h3>${cache.students.map(s=>`<div class="row"><div><b>${esc(s.name)}</b><br><span class="muted">Father: ${esc(s.father||'-')}<br>ID ${esc(s.id)} · ${esc(s.cls||'-')} · ${esc(s.phone||'')}</span></div><div><button class="sm" data-a="editStudent" data-id="${esc(s.uid)}">Edit</button><button class="sm red" data-a="delStudent" data-id="${esc(s.uid)}">Remove</button></div></div>`).join('')||'<p class="muted">None yet.</p>'}</div>`}
+  return`<div class="card"><h3>➕ Add student</h3><form data-f="addStudent"><input name="name" placeholder="Student name" required><input name="id" placeholder="Student ID (login)" required autocapitalize="none"><input name="password" placeholder="Password (min 6)" minlength="6" required><input name="father" placeholder="Father's name"><label class="muted">Date of birth</label><input name="dob" type="date"><input name="cls" placeholder="Class"><input name="phone" placeholder="Parent phone"><label class="muted">Student photo (optional)</label><input name="photo" type="file" accept="image/*"><button class="btn">Add student</button></form></div>
+  <div class="card"><h3>Students (${cache.students.length})</h3>${cache.students.map(s=>`<div class="row"><div class="pc">${avatar(s.photo,'sm2')}<div><b>${esc(s.name)}</b><br><span class="muted">Father: ${esc(s.father||'-')}<br>DOB: ${esc(dmy(s.dob))}<br>ID ${esc(s.id)} · ${esc(s.cls||'-')} · ${esc(s.phone||'')}</span></div></div><div><button class="sm" data-a="editStudent" data-id="${esc(s.uid)}">Edit</button><button class="sm red" data-a="delStudent" data-id="${esc(s.uid)}">Remove</button></div></div>`).join('')||'<p class="muted">None yet.</p>'}</div>`}
 const markCell=m=>`<b class="${+m.score<15?'low':'hi'}">${esc(m.score)}/${esc(m.total)}</b>`;
 async function marksTable(){const st=cache.students||[];if(!st.length)return'';
   const mk=await loadAll('marks'),all=st.map(s=>[s,(mk[s.uid]||[]).filter(m=>m.held!==false)]);
@@ -244,7 +247,7 @@ const A={
   quiz(el){const q=cache.quizzes[+el.dataset.q];el.parentElement.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(i===q.ans)b.classList.add('ok');else if(b===el)b.classList.add('bad')});toast(+el.dataset.o===q.ans?'Correct! 🎉':'Wrong answer')},
   async vote(el){if(!me)return toast('Please login to vote');await B.vote(cache.polls[+el.dataset.p].id,me.uid,+el.dataset.o);toast('Vote recorded');render()},
   zoom:el=>zoom(el.src),async viewImg(el){const m=cache.marks[+el.dataset.i];if(m.sheet)return zoom(m.sheet);toast('Loading photo…');const x=await B.getSub(me.role==='teacher'?sel:me.uid,'sheets',m._id);x?zoom(x.d):toast('Photo not found')},
-  editStudent(el){const s=cache.students.find(x=>x.uid===el.dataset.id);modal(`<h3>Edit ${esc(s.name)}</h3><form data-f="editStudent"><input type="hidden" name="uid" value="${esc(s.uid)}"><input name="name" value="${esc(s.name)}" required><input name="father" placeholder="Father's name" value="${esc(s.father)}"><input name="cls" placeholder="Class" value="${esc(s.cls)}"><input name="phone" placeholder="Phone" value="${esc(s.phone)}"><button class="btn">Save</button></form>`)},
+  editStudent(el){const s=cache.students.find(x=>x.uid===el.dataset.id);modal(`<h3>Edit ${esc(s.name)}</h3><form data-f="editStudent"><input type="hidden" name="uid" value="${esc(s.uid)}"><input name="name" value="${esc(s.name)}" required><input name="father" placeholder="Father's name" value="${esc(s.father)}"><input name="cls" placeholder="Class" value="${esc(s.cls)}"><label class="muted">Date of birth</label><input name="dob" type="date" value="${esc(s.dob||'')}"><input name="phone" placeholder="Phone" value="${esc(s.phone)}"><label class="muted">New photo (leave empty to keep the old one)</label><input name="photo" type="file" accept="image/*"><button class="btn">Save</button></form>`)},
   async delStudent(el){if(!confirm('Remove this person and all their data?'))return;await B.removeUser(el.dataset.id);TC=null;toast('Removed');render()},
   async delMark(el){if(!confirm('Delete this mark?'))return;await B.delSub(sel,'marks',el.dataset.id);await B.delSub(sel,'sheets',el.dataset.id);await refresh(sel,'marks');render()},
   async toggleSign(el){const m=cache.marks.find(x=>x._id===el.dataset.id),{_id,...d}=m;d.sign=m.sign==='no'?'yes':'no';await B.setSub(sel,'marks',el.dataset.id,d);await refresh(sel,'marks');toast('Parent sign: '+(d.sign==='yes'?'Yes':'No'));render()},
@@ -263,9 +266,9 @@ const A={
   async delPoll(el){cache.polls.splice(+el.dataset.i,1);await B.setPub('polls',cache.polls);render()}};
 const FORMS={
   async login(d,f){const u=await B.login(d.id,d.password);if(u.role!==f.dataset.role){await B.logout();throw Error(`This is not a ${f.dataset.role} account`)}me=u;TC=null;go('dash','students')},
-  async addStudent(d){await B.addUser({...d,role:'student'});TC=null;toast('Student added');render()},
+  async addStudent(d){const{photo,...r}=d;await B.addUser({...r,photo:await shrink(photo,260,.75),role:'student'});TC=null;toast('Student added');render()},
   async addTeacher(d){await B.addUser({...d,role:'teacher'});toast('Teacher added');render()},
-  async editStudent(d){await B.updateUser(d.uid,{name:d.name,father:d.father,cls:d.cls,phone:d.phone});TC=null;closeModal();render()},
+  async editStudent(d){const u={name:d.name,father:d.father,cls:d.cls,phone:d.phone,dob:d.dob||''};if(d.photo&&d.photo.size)u.photo=await shrink(d.photo,260,.75);await B.updateUser(d.uid,u);TC=null;closeModal();render()},
   async addMark(d){if(d.held==='no'){if(!d.reason.trim())throw Error('Please write the reason');await B.setSub(sel,'marks',null,{held:false,reason:d.reason.trim(),date:d.date})}
     else{if(!d.test||!d.subject||d.score===''||d.total==='')throw Error('Fill test name, subject and marks');const sh=await shrink(d.sheet,1100,.6),id=await B.setSub(sel,'marks',null,{held:true,test:d.test,subject:d.subject,score:+d.score,total:+d.total,sign:d.sign||'yes',date:d.date,hasSheet:!!sh});if(sh)await B.setSub(sel,'sheets',id,{d:sh})}
     await refresh(sel,'marks');toast('Saved');render()},
