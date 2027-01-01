@@ -377,7 +377,7 @@ async function studentHTML(){
   const fees=autoFees(me,fees0),pend=fees.filter(f=>f.status==='pending').reduce((s,f)=>s+Number(f.amount||0),0);
   return`<div class="card pc big"><div style="text-align:center">${avatar(me.photo)}<button class="sm" style="margin-top:6px" data-a="selfpic">📷 Change photo</button><input type="file" id="selfpic" accept="image/*" hidden data-change="selfpic"></div><div><h3>${esc(me.name)}</h3><div class="muted">Father: ${esc(me.father||'-')}<br>Date of birth: ${esc(dmy(me.dob))}<br>Class: ${esc(me.cls||'-')}<br>ID: ${esc(me.id)}</div></div></div>
   ${(()=>{const pc=cache.polls.map((x,i)=>pollCard(x,i,true)).join('');return pc?`<h2>📊 Polls</h2>${pc}`:''})()}
-  <h2>📤 Upload test paper</h2><div class="card"><p>${upStatus(cache.tcfg)}</p><p class="muted">Upload your question paper (photo or PDF, PDF up to 3 MB). A new upload replaces the old one.</p><button class="btn" data-a="upPick">📤 ${cache.myup&&cache.myup.fid?'Replace my test paper':'Upload test paper'}</button><input type="file" id="upfile" accept="image/*,application/pdf" hidden data-change="upfile"></div>${upFileCard(cache.myup,me.uid)}${cache.coup||''}
+  <h2>📤 Upload test paper</h2><div class="card"><p>${upStatus(cache.tcfg)}</p><p class="muted">Upload your question paper (photo or PDF, PDF up to 5 MB). A new upload replaces the old one.</p><button class="btn" data-a="upPick">📤 ${cache.myup&&cache.myup.fid?'Replace my test paper':'Upload test paper'}</button><input type="file" id="upfile" accept="image/*,application/pdf" hidden data-change="upfile"></div>${upFileCard(cache.myup,me.uid)}${cache.coup||''}
   <h2>📅 My Tests</h2>${tstBlock(me.uid)}
   <h2>📝 Test Marks</h2><div class="card">${cm.length?`<div class="ft"><table><tr><th>Date</th><th>Test</th><th>Marks</th><th>Parent sign</th>${hasP?'<th>PDF</th>':''}</tr>${cm.map((m,i)=>m._abs?`<tr><td>${esc(m.date)}</td><td class="fn">–</td><td colspan="${hasP?3:2}"><b class="low">Absent</b></td></tr>`:m.absent?`<tr><td>${esc(m.date)}</td><td>${esc(m.test||'–')}<small>${esc(m.subject)}</small></td><td colspan="${hasP?3:2}"><b class="low">Absent</b>${m.reason&&m.reason!=='Absent'?`<small>${esc(m.reason)}</small>`:''}</td></tr>`:m.held===false?`<tr><td>${esc(m.date)}</td><td colspan="${hasP?3:2}" class="fn">No test – ${esc(m.reason)}</td></tr>`:`<tr><td>${esc(m.date)}</td><td>${esc(m.test)}<small>${esc(m.subject)}</small></td><td>${markCell(m)}</td><td>${m.sign==='no'?'<b class="ns">✘ No</b>':'✔ Yes'}</td>${hasP?`<td>${m.pid&&cache.tp.some(t=>t._id===m.pid)?`<button class="sm" data-a="tpOpen" data-pid="${m.pid}">📄 View</button>`:'–'}</td>`:''}</tr>`).join('')}</table></div>`:'<p class="muted">No marks yet.</p>'}</div>
   ${(()=>{const u=cache.tp.filter(t=>!marks.some(m=>m.pid===t._id));return u.length?`<h2>📄 My Test PDFs</h2>${tpList(u,false)}`:''})()}
@@ -406,7 +406,9 @@ async function picker(k){cache.students=await students();const hk=k==='marks'?'h
 const fmtDT=ms=>new Date(ms).toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const upOpen=c=>!!(c&&c.deadline&&Date.now()<c.deadline);
 const upStatus=c=>c&&c.deadline?(upOpen(c)?`⏰ You can upload till <b>${esc(fmtDT(c.deadline))}</b>`:`🔒 Upload time is over (it closed on ${esc(fmtDT(c.deadline))})`):'🔒 Upload is not open yet';
-const upFileCard=(m,uid,by)=>m&&m.fid?`<div class="card"><b>📎 Test paper${by?' · uploaded by '+esc(by):''}</b><div class="muted">${esc(m.fname)} · ${mb(m.size)} · ${esc(fmtDT(m.at))}</div><button class="btn" data-a="upView" data-u="${esc(uid)}">👁 View</button><button class="btn" style="background:#047857" data-a="upDl" data-u="${esc(uid)}">⬇ Download</button></div>`:'';
+const tLatest=()=>(cache.tests||[]).reduce((m,t)=>t.date>m?t.date:m,'');
+const upOk=m=>{const lt=tLatest();if(!lt)return true;return m.td?m.td===lt:(m.at||0)>=Date.parse(lt)-6*864e5};
+const upFileCard=(m,uid,by)=>m&&m.fid&&upOk(m)?`<div class="card"><b>📎 Test paper${by?' · uploaded by '+esc(by):''}</b><div class="muted">${esc(m.fname)} · ${mb(m.size)} · ${esc(fmtDT(m.at))}</div><button class="btn" data-a="upView" data-u="${esc(uid)}">👁 View</button><button class="btn" style="background:#047857" data-a="upDl" data-u="${esc(uid)}">⬇ Download</button></div>`:'';
 const coUp=async uid=>{const co=new Map();(cache.tests||[]).filter(t=>(t.sids||[]).includes(uid)).forEach(t=>(t.sids||[]).forEach((c,i)=>{if(c!==uid&&!co.has(c))co.set(c,(t.names||[])[i]||'')}));
   const r=await Promise.all([...co].slice(0,12).map(async([c,n])=>[c,n,await B.getPub('up_'+c)]));return r.map(([c,n,m])=>upFileCard(m,c,n)).join('')};
 const upShow=async uid=>{if(!cache.tests)cache.tests=(await B.getPub('tests'))||[];return upFileCard(await B.getPub('up_'+uid),uid)+await coUp(uid)};
@@ -633,8 +635,9 @@ const FORMS={
     await B.setPub('tests',cache.tests);closeModal();toast('Test updated');render()},
   async tst(d,f){const to=new FormData(f).getAll('to');if(!to.length)throw Error('Tick at least one student');const subject=d.subject==='Other'?(d.other||'').trim():d.subject;if(!subject)throw Error('Write the subject name');if(!d.topic.trim())throw Error('Write what the test is on');
     const all=cache.students0,sts=to.map(u=>all.find(x=>x.uid===u)).filter(Boolean),cut=new Date(Date.now()-400*864e5).toISOString().slice(0,10);
+    const prevL=(cache.tests||[]).reduce((m,t)=>t.date>m?t.date:m,'');let cleared=0;
     cache.tests=[...(cache.tests||[]).filter(t=>t.date>=cut),{id:rid(),date:d.date,subject,tname:(d.tname||'').trim(),topic:d.topic.trim(),sids:sts.map(x=>x.uid),names:sts.map(x=>stLabel(x,all))}];
-    await B.setPub('tests',cache.tests);toast('Test saved');render()},
+    await B.setPub('tests',cache.tests);if(prevL&&d.date>prevL){try{for(const x of await students()){const m=await B.getPub('up_'+x.uid);if(m&&m.fid){for(let i=0;i<m.n;i++)await B.delChunk(m.fid+'_'+i);await B.setPub('up_'+x.uid,'');cleared++}}}catch(e){}}toast(cleared?'Test saved. '+cleared+' old test paper(s) deleted':'Test saved');render()},
   async poll(d,f){const options=d.opts.split('\n').map(s=>s.trim()).filter(Boolean);if(options.length<2)throw Error('Write at least 2 options');const to=d.aud==='pick'?new FormData(f).getAll('to'):[];if(d.aud==='pick'&&!to.length)throw Error('Tick at least one student');let end=0;if(d.end){end=new Date(d.end).getTime();if(!(end>Date.now()))throw Error('Closing time must be in the future')}cache.polls.push({id:rid(),q:d.q,options,to,end,after:d.after||'show'});await B.setPub('polls',cache.polls);toast('Poll added');render()}};
 document.addEventListener('click',async e=>{
   const lb=e.target.closest('#logoBtn'),m=$('#menu');
@@ -649,11 +652,11 @@ document.addEventListener('change',e=>{const f=e.target.closest&&e.target.closes
   else if(e.target.name==='date'){const o=[...pick.options].find(x=>x.value&&x.dataset.d===f.date.value);if(o){pick.value=o.value;fill(o)}else pick.value=''}});
 document.addEventListener('change',async e=>{if(e.target.dataset.change==='upfile'){const f=e.target.files[0];e.target.value='';if(!f||!me)return;
   try{const c=await B.getPub('testcfg');if(!upOpen(c))return timeOver();let b,mime,fname=f.name,size;
-    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>3*1024*1024)throw Error('PDF is too big. Maximum 3 MB.');toast('Uploading…');b=await readB64(f);mime='application/pdf';size=f.size}
+    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(f.size>5*1024*1024)throw Error('PDF is too big. Maximum 5 MB.');toast('Uploading…');b=await readB64(f);mime='application/pdf';size=f.size}
     else{toast('Uploading…');const du=await shrink(f,1500,.75);b=du.split(',')[1];mime='image/jpeg';fname=f.name.replace(/\.\w+$/,'')+'.jpg';size=Math.round(b.length*.75)}
     const old=await B.getPub('up_'+me.uid),fid='u'+me.uid,CH=700000,n=Math.ceil(b.length/CH);
     for(let i=0;i<n;i++)await B.putChunk(fid+'_'+i,b.slice(i*CH,(i+1)*CH));
-    await B.setPub('up_'+me.uid,{fid,fname,n,size,mime,at:Date.now(),name:me.name});
+    const tl=(await B.getPub('tests'))||[];await B.setPub('up_'+me.uid,{fid,fname,n,size,mime,at:Date.now(),name:me.name,td:tl.reduce((m,t)=>t.date>m?t.date:m,'')});
     if(old&&old.fid)for(let i=n;i<old.n;i++)await B.delChunk(fid+'_'+i);
     toast('Uploaded ✅');render()}catch(x){if(/permission|insufficient/i.test(x.message)){const c2=await B.getPub('testcfg').catch(()=>null);if(upOpen(c2))toast('Upload not allowed right now. Please tell your teacher.');else timeOver()}else toast(x.message)}return}
   if(e.target.dataset.change==='selfpic'){const f=e.target.files[0];if(!f)return;try{toast('Uploading photo…');const p=await shrink(f,260,.75);await B.updateUser(me.uid,{photo:p});me={...me,photo:p};try{if(B.demo)sessionStorage.setItem('sfa_me',JSON.stringify(me))}catch{}toast('Photo updated');render()}catch(x){toast('Could not update photo: '+x.message)}return}
